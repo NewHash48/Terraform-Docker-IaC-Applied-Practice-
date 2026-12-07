@@ -1,21 +1,18 @@
-# Study Planner infrastructure assignment
+# Study Planner with Terraform and Docker
 
-**Option 6 · Automated release verification for the Study Planner API**
-
-This assignment starts with the final project's `app.py`, `Dockerfile`, `.dockerignore`, `main.tf`, and `scripts/verify.py`. The API converts a time budget into 25-minute study sessions. Both projects build the same image and pass its image ID to Terraform. [Study Planner final project](https://github.com/NewHash48/ci-cd-study-planner)
-
-The assignment adds `validation.tf` and `test.sh`. Terraform creates one bridge network, `study-planner-net`, and two containers from the built image. `study-planner` serves the API. The second container, `study-planner-checks`, runs the final project's verifier from a read-only bind mount. It calls `http://study-planner:8080` through Docker DNS. A release engineer can use this test to detect a stale build or an incorrect API response before releasing it.
+**Option 6 — Automated release verification.** The Study Planner API turns a time budget into 25-minute study sessions. Terraform creates two containers on the `study-planner-net` bridge network. The API runs in `study-planner`. A second container, `study-planner-checks`, calls the API at `http://study-planner:8080` and checks that the deployed Git revision and responses are correct. This test can catch a stale build or a broken calculation before release.
 
 ## Deploy
 
-Start Docker Desktop or Docker Engine. Install Git and Terraform 1.5 or newer in the 1.x series. Run the following from this repository in one terminal. Use a Docker engine where the repository is available for bind mounting.
+Start Docker Desktop or Docker Engine. With Git and Terraform 1.5 or later in the 1.x series installed, run these commands from the repository root in one terminal.
 
 ```sh
-export DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
 terraform version
 docker version
 docker ps
-revision=$(git rev-parse HEAD 2>/dev/null || echo local)
+
+export DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
+revision=$(git rev-parse HEAD)
 docker build --build-arg "APP_REVISION=$revision" -t study-planner:local .
 export TF_VAR_image_id="$(docker image inspect --format '{{.Id}}' study-planner:local)"
 
@@ -26,19 +23,22 @@ terraform plan
 terraform apply
 ```
 
-## Test and collect evidence
+## Verify
 
 ```sh
 docker ps
 docker network inspect study-planner-net
 docker inspect --format '{{range .Mounts}}{{.Type}} {{.Destination}} read_write={{.RW}}{{end}}' study-planner-checks
 ./test.sh "$revision"
-echo "Test exit code: $?"
 terraform plan
 ```
 
-The mount should show `/checks/verify.py` and `read_write=false`. The test checks the deployed revision, confirms that 70 minutes gives two full sessions and 20 minutes left, and checks that zero minutes returns HTTP 400. A successful test exits 0. The second plan should report `No changes`.
+The checker runs `scripts/verify.py` from a read-only bind mount at `/checks/verify.py`. A passing test matches the revision reported by `/health`, confirms that 70 minutes yields two sessions with 20 minutes left, and checks that zero minutes returns HTTP 400. The second plan should report `No changes`.
 
 ## Clean up
 
-Save the test and plan output. In the same terminal run `terraform destroy`, confirm with `yes`, and save the destroy summary. Submit your assignment repository URL and the verification output in Canvas.
+After saving the verification output, run the following command and enter `yes`. Terraform should destroy both containers and the network.
+
+```sh
+terraform destroy
+```
