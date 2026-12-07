@@ -4,7 +4,7 @@
 
 ## Deploy
 
-Start Docker Desktop or Docker Engine. With Git and Terraform 1.5 or later in the 1.x series installed, run these commands from the repository root in one terminal.
+
 
 ```sh
 terraform version
@@ -37,7 +37,7 @@ The checker runs `scripts/verify.py` from a read-only bind mount at `/checks/ver
 
 ## Clean up
 
-After saving the verification output, run the following command and enter `yes`. Terraform should destroy both containers and the network.
+
 
 ```sh
 terraform destroy
